@@ -42,6 +42,8 @@ A production-style full-stack application that:
 - React (Vite)  
 - Axios  
 - React Router DOM  
+- Motion (animation), react-markdown, Lucide icons  
+- Plain CSS with shared variables  
 
 ---
 
@@ -123,6 +125,22 @@ cd frontend
 npm install
 npm run dev
 ```
+### Try it without keys or a database
+```
+cd backend
+npm run demo
+```
+This starts the API with a temporary database and stand-in search and AI
+services. Use `DEMO_WAKE_SECONDS=20 npm run demo` to see the slow first load.
+
+In development the frontend calls `http://localhost:8080`. Production builds
+call the Render server. Set `VITE_API_URL` to change either.
+
+### Deploying
+- **Render:** root directory `backend`, build `npm install`, start `npm start`.
+  Set `MONGO_URL`, `SERPER_API_KEY` and `OPENROUTER_API_KEY`.
+- **Vercel:** root directory `frontend`. Deploy it after the backend.
+
 ---
 
 ## 📸 Screenshots

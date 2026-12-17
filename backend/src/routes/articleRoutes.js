@@ -6,6 +6,7 @@ import {
   updateArticle,
   deleteArticle,
   rewriteArticleController,
+  streamRewriteController,
 } from "../controllers/articleController.js";
 
 const router = express.Router();
@@ -16,5 +17,6 @@ router.get("/:id", getArticleById);
 router.put("/:id", updateArticle);
 router.delete("/:id", deleteArticle);
 router.post("/:id/rewrite", rewriteArticleController);
+router.post("/:id/rewrite/stream", streamRewriteController);
 
 export default router;

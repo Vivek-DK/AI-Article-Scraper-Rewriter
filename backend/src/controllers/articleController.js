@@ -1,8 +1,6 @@
 import Article from "../models/Article.js";
 import mongoose from "mongoose";
-import { rewriteArticle } from "../services/rewriteArticleService.js";
-import { searchGoogle, extractTopArticles } from "../../scripts/googleSearch.js";
-import { scrapeArticleContent } from "../../scripts/scrapeArticleContent.js";
+import { runRewrite, RewriteError } from "../services/rewritePipeline.js";
 
 // CREATE
 export const createArticle = async (req, res) => {
@@ -10,6 +8,11 @@ export const createArticle = async (req, res) => {
     const article = await Article.create(req.body);
     res.status(201).json(article);
   } catch (err) {
+    if (err.code === 11000) {
+      return res.status(409).json({
+        error: "An article with this source URL already exists."
+      });
+    }
     res.status(400).json({ error: err.message });
   }
 };
@@ -45,7 +48,7 @@ export const updateArticle = async (req, res) => {
     const article = await Article.findByIdAndUpdate(
       req.params.id,
       req.body,
-      { new: true }
+      { returnDocument: "after", runValidators: true }
     );
     if (!article) {
       return res.status(404).json({ error: "Article not found" });
@@ -69,124 +72,67 @@ export const deleteArticle = async (req, res) => {
   }
 };
 
+// Plain rewrite: one response when everything is finished
 export async function rewriteArticleController(req, res) {
-  console.log("Rewrite request received:", req.params.id);
-
   try {
-    const article = await Article.findById(req.params.id);
-
-    if (!article) {
-      console.log("Article not found");
-      return res.status(404).json({ message: "Article not found" });
-    }
-
-    console.log("Article found:", article.title);
-
-    if (!article.content || article.content.length < 300) {
-      console.log("Content too short:", article.content?.length);
-      return res.status(400).json({
-        message: "Article content too short to rewrite"
-      });
-    }
-
-    console.log("Searching Google...");
-    const searchResults = await searchGoogle(article.title);
-    console.log("Search results count:", searchResults.length);
-
-    if (!searchResults.length) {
-      console.log("No Google results");
-      return res.status(400).json({
-        message: "No Google results found"
-      });
-    }
-
-    let competitorLinks;
-    try {
-      competitorLinks = extractTopArticles(searchResults);
-      console.log("Competitor links:", competitorLinks);
-    } catch (err) {
-      console.error("Extract competitors failed:", err.message);
-      return res.status(400).json({
-        message: "Not enough valid competitor articles found"
-      });
-    }
-
-    const competitorContents = [];
-
-    for (const link of competitorLinks) {
-      console.log("Scraping:", link);
-
-      try {
-        const content = await scrapeArticleContent(link);
-        console.log("Scraped length:", content.length);
-
-        competitorContents.push({
-          url: link,
-          content: content.slice(0, 1500) // prevent huge prompts
-        });
-
-      } catch (err) {
-        console.warn("Skipping competitor:", link);
-        console.warn("Reason:", err.message);
-      }
-    }
-
-    console.log("Competitor contents count:", competitorContents.length);
-
-     if (competitorContents.length === 0) {
-      console.warn("No competitors, using original article");
-
-      competitorContents.push({
-        url: "fallback",
-        content: article.content.slice(0, 1500)
-      });
-    }
-
-    console.log("Sending to LLM...");
-    let rewritten;
-
-    try {
-      rewritten = await rewriteArticle(article, competitorContents);
-      console.log("LLM response received");
-    } catch (err) {
-      console.error("LLM FAILED:");
-      console.error(err.response?.data || err.message);
-      throw err;
-    }
-
-    if (!rewritten?.rewrittenContent) {
-      console.log("Empty rewritten content");
-      throw new Error("LLM returned empty content");
-    }
-
-    console.log("Rewritten content length:", rewritten.rewrittenContent.length);
-
-    article.rewrittenContent = `
-${rewritten.rewrittenContent}
-
----
-### References
-${competitorLinks.map((u, i) => `${i + 1}. ${u}`).join("\n")}
-`.trim();
-
-    article.rewrittenAt = new Date();
-    article.competitorLinks = competitorLinks;
-
-    await article.save();
-    console.log("Article saved successfully");
+    const article = await findForRewrite(req.params.id);
+    await runRewrite(article, req.app.locals.services);
 
     res.json({
       message: "Article rewritten successfully",
       rewrittenContent: article.rewrittenContent
     });
-
   } catch (err) {
-    console.error("FINAL ERROR:");
-    console.error(err.stack || err.message);
-
-    res.status(500).json({
-      message: "Rewrite failed",
+    console.error("Rewrite failed:", err.message);
+    res.status(err.status || 500).json({
+      message: err.message,
       error: err.message
     });
   }
+}
+
+// Streaming rewrite: one JSON object per line as each step happens
+export async function streamRewriteController(req, res) {
+  let article;
+  try {
+    article = await findForRewrite(req.params.id);
+  } catch (err) {
+    return res.status(err.status || 500).json({ message: err.message });
+  }
+
+  res.set({
+    "Content-Type": "application/x-ndjson; charset=utf-8",
+    "Cache-Control": "no-cache, no-transform",
+    "X-Accel-Buffering": "no"
+  });
+
+  // If the browser leaves, the rewrite still finishes and is saved.
+  const send = (event) => {
+    if (!res.writableEnded && !res.destroyed) {
+      res.write(JSON.stringify(event) + "\n");
+    }
+  };
+  const heartbeat = setInterval(() => send({ type: "ping" }), 10000);
+
+  try {
+    await runRewrite(article, { ...req.app.locals.services, onEvent: send });
+    send({ type: "done", article });
+  } catch (err) {
+    console.error("Rewrite failed:", err.message);
+    send({ type: "error", step: err.step, message: err.message });
+  } finally {
+    clearInterval(heartbeat);
+    res.end();
+  }
+}
+
+async function findForRewrite(id) {
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    throw new RewriteError("Invalid article ID", { status: 400 });
+  }
+  const article = await Article.findById(id);
+  if (!article) {
+    throw new RewriteError("Article not found", { status: 404 });
+  }
+  return article;
 }

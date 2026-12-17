@@ -5,14 +5,15 @@ const MODELS = [
   "mistralai/mistral-7b-instruct:free"
 ];
 
-export async function rewriteWithLLM(prompt) {
+export async function rewriteWithLLM(prompt, onAttempt = () => {}) {
   if (!process.env.OPENROUTER_API_KEY) {
-    throw new Error("OPENROUTER_API_KEY is missing");
+    throw new Error("OPENROUTER_API_KEY is not set on the server.");
   }
 
   for (const model of MODELS) {
     for (let attempt = 1; attempt <= 3; attempt++) {
       try {
+        onAttempt({ model, attempt });
         console.log(`🤖 Model: ${model}, Attempt: ${attempt}`);
 
         const response = await axios.post(
@@ -54,5 +55,5 @@ export async function rewriteWithLLM(prompt) {
     }
   }
 
-  throw new Error("All LLM models failed");
+  throw new Error("The AI models did not respond. Try again in a few minutes.");
 }
