@@ -13,10 +13,10 @@ export async function scrapeArticleContent(url) {
 
   try {
     const { data } = await axios.get(finalUrl, {
-      timeout: 20000,
+      timeout: 30000,
       headers: {
-        "User-Agent":
-          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36",
+        // Jina answers 403 to requests that pose as a browser.
+        "User-Agent": "ArticleRewriter/1.0",
         "Accept-Language": "en-US,en;q=0.9",
       },
     });

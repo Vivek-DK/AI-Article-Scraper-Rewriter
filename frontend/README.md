@@ -138,6 +138,8 @@ call the Render server. Set `VITE_API_URL` to change either.
 ### Deploying
 - **Render:** root directory `backend`, build `npm install`, start `npm start`.
   Set `MONGO_URL`, `SERPER_API_KEY` and `OPENROUTER_API_KEY`.
+  `OPENROUTER_MODELS` is optional: a comma-separated list of text models to
+  try in order, instead of the list in `backend/llm/llmClient.js`.
 - **Vercel:** root directory `frontend`. Deploy it after the backend.
 
 ---
