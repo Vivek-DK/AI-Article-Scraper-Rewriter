@@ -195,6 +195,6 @@ frontend/
 
 ## Author
 
-**Vivek DK**, Full Stack Developer
+**Vivek D K**, Full Stack Developer
 
-[GitHub](https://github.com/Vivek-DK)
+[GitHub](https://github.com/Vivek-DK) | [LinkedIn](https://www.linkedin.com/in/vivekdk1310/) | [Email](mailto:vivek.dkrishnamurthy@gmail.com)
