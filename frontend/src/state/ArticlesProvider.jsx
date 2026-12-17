@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as api from "../api/articles";
+import { headline } from "../lib/article";
 import { loadWithWake } from "../lib/loadWithWake";
 import { applyEvent, startProgress } from "../lib/rewriteProgress";
 import { ArticlesContext } from "./useArticles";
@@ -132,7 +133,7 @@ export default function ArticlesProvider({ children }) {
       }
 
       if (last?.type !== "done") {
-        notify(`Rewrite failed: ${article.title}`, { tone: "error", to: `/article/${id}` });
+        notify(`Rewrite failed: ${headline(article.title)}`, { tone: "error", to: `/article/${id}` });
         return;
       }
 
@@ -142,7 +143,7 @@ export default function ArticlesProvider({ children }) {
         if (saved) replace(saved);
         setFreshId(id);
         dismissRewrite(id);
-        notify(`Rewrite saved: ${article.title}`, { to: `/article/${id}` });
+        notify(`Rewrite saved: ${headline(article.title)}`, { to: `/article/${id}` });
       }, 1200);
     },
     [notify, replace, dismissRewrite]

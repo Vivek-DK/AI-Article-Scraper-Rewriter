@@ -7,7 +7,7 @@ import remarkGfm from "remark-gfm";
 import ConnectionPanel from "../components/ConnectionPanel";
 import RewriteProgress from "../components/RewriteProgress";
 import Segmented from "../components/Segmented";
-import { canRewrite, formatDate, headline, MIN_REWRITE_LENGTH, siteName, splitHeadings, wordCount, withoutReferences } from "../lib/article";
+import { canRewrite, formatDate, headline, keepHeadingsTogether, MIN_REWRITE_LENGTH, siteName, splitHeadings, wordCount, withoutReferences } from "../lib/article";
 import { useMediaQuery } from "../lib/useMediaQuery";
 import { useArticles } from "../state/useArticles";
 
@@ -132,7 +132,7 @@ function RewriteSheet({ article, longEnough }) {
   const { rewrites, freshId, startRewrite, dismissRewrite } = useArticles();
   const { _id: id, rewrittenContent, rewrittenAt, competitorLinks = [] } = article;
   const progress = rewrites[id];
-  const body = splitHeadings(withoutReferences(rewrittenContent));
+  const body = keepHeadingsTogether(splitHeadings(withoutReferences(rewrittenContent)));
   const note = rewrittenContent && !progress
     ? `${wordCount(body)} words${rewrittenAt ? `, ${formatDate(rewrittenAt)}` : ""}`
     : null;

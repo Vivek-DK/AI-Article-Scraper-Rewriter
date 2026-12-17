@@ -16,6 +16,10 @@ export const splitHeadings = (text) =>
 // Keeps short prefixes such as "E-commerce" on one line.
 export const headline = (title = "") => title.replace(/\b(\w)-(?=\w)/g, "$1-\u2060");
 
+// Applies the same rule to every heading line in a rewrite.
+export const keepHeadingsTogether = (text) =>
+  text.replace(/^#{1,6} .*$/gm, (line) => headline(line));
+
 export const siteName = (url) => {
   try {
     return new URL(url).hostname.replace(/^www\./, "");

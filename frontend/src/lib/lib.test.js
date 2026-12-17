@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { readNdjson } from "./ndjson";
 import { loadWithWake } from "./loadWithWake";
-import { filterArticles, splitHeadings, validateArticle, withoutReferences } from "./article";
+import { filterArticles, keepHeadingsTogether, splitHeadings, validateArticle, withoutReferences } from "./article";
 import { applyEvent, startProgress } from "./rewriteProgress";
 
 const streamOf = (bytes, size) =>
@@ -88,4 +88,10 @@ test("a dropped connection marks the running step as failed", () => {
 
 test("splits a heading from text on the same line", () => {
   expect(splitHeadings("## Intro  In today\n\n## What is it  \nA  b")).toBe("## Intro\n\nIn today\n\n## What is it  \nA  b");
+});
+
+test("keeps E-commerce on one line in headings and leaves body text alone", () => {
+  expect(keepHeadingsTogether("# Increase E-commerce\n\nAn e-commerce site")).toBe(
+    "# Increase E-\u2060commerce\n\nAn e-commerce site"
+  );
 });
