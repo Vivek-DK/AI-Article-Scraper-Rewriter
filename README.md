@@ -43,15 +43,6 @@ The backend runs on a free server that sleeps when idle, so the first visit can 
 
 ## How it works
 
-```mermaid
-flowchart LR
-    A[Article] --> B[Search Google]
-    B --> C[Read up to 3 competitors]
-    C --> D[Write with AI]
-    D --> E[(MongoDB)]
-    E --> F[Show side by side]
-```
-
 1. **Search:** the article title is searched on Google through Serper. Video, shopping, forum and PDF results are filtered out.
 2. **Read:** Jina Reader extracts the text of each competing article. Pages that cannot be read are skipped.
 3. **Write:** the original and the references are sent to a model on OpenRouter. If it fails, the next model is tried.
