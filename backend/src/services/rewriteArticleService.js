@@ -1,20 +1,21 @@
 import { buildRewritePrompt } from "../../llm/rewritePrompt.js";
 import { rewriteWithLLM } from "../../llm/llmClient.js";
 
-function cleanLLMOutput(text) {
+export function cleanLLMOutput(text) {
   return text
-    .replace(/^.*?##/s, "##")          // remove preamble
-    .replace(/\n---[\s\S]*$/, "")      // remove trailing notes
+    .trim()
+    .replace(/^```(?:markdown|md)?\s*\n([\s\S]*?)\n```$/i, "$1") // unwrap a fenced reply
+    .replace(/^[\s\S]*?(?=^#{1,6}\s)/m, "") // drop chatter before the first heading
     .trim();
 }
 
-export async function rewriteArticle(originalArticle, competitorContents) {
+export async function rewriteArticle(originalArticle, competitorContents, onAttempt) {
   const prompt = buildRewritePrompt(
     originalArticle,
     competitorContents
   );
 
-  const rawOutput = await rewriteWithLLM(prompt);
+  const rawOutput = await rewriteWithLLM(prompt, onAttempt);
   const cleanedOutput = cleanLLMOutput(rawOutput);
 
   return {

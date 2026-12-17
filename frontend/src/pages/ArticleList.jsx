@@ -1,143 +1,81 @@
-import { useEffect, useState } from "react";
-import { getArticles, deleteArticle, rewriteArticle } from "../api/articles";
-import CreateArticle from "./CreateArticle";
-import EditArticle from "../components/EditArticle";
+import { useDeferredValue, useState } from "react";
+import { AnimatePresence } from "motion/react";
+import { Plus, Search } from "lucide-react";
 import ArticleCard from "../components/ArticleCard";
+import ConnectionPanel from "../components/ConnectionPanel";
+import Segmented from "../components/Segmented";
+import { filterArticles } from "../lib/article";
+import { useArticles } from "../state/useArticles";
 
 export default function ArticleList() {
-  const [articles, setArticles] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const { articles, connection, ready, setDialog } = useArticles();
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState("all");
+  const visible = filterArticles(articles, useDeferredValue(query), filter);
 
-  const [showCreate, setShowCreate] = useState(false);
-  const [editingArticle, setEditingArticle] = useState(null);
-
-  const [rewritingId, setRewritingId] = useState(null);
-  const [deletingId, setDeletingId] = useState(null);
-
-  const fetchArticles = () => {
-    setLoading(true);
-    getArticles()
-      .then(res => setArticles(res.data))
-      .finally(() => setLoading(false));
-  };
-
-  useEffect(() => {
-    fetchArticles();
-  }, []);
-
-  const handleDelete = async (id) => {
-    if (!window.confirm("Delete this article?")) return;
-
-    try {
-      setDeletingId(id);
-      await deleteArticle(id);
-      fetchArticles();
-    } finally {
-      setDeletingId(null);
-    }
-  };
-
-  const handleRewrite = async (id) => {
-    if (!window.confirm("Rewrite this article?")) return;
-
-    try {
-      setRewritingId(id);
-      await rewriteArticle(id);
-      fetchArticles();
-    } catch {
-      alert("Rewrite failed");
-    } finally {
-      setRewritingId(null);
-    }
-  };
-
-  if (loading) return <p style={{ padding: 20 }}>Loading...</p>;
-
-  const blur = showCreate || editingArticle;
+  const rewritten = articles.filter((a) => a.rewrittenContent).length;
+  const waiting = !articles.length && !ready && connection.status !== "error";
 
   return (
-    <>
-      <div
-        style={{
-          maxWidth: 900,
-          margin: "40px auto",
-          filter: blur ? "blur(4px)" : "none",
-          transition: "0.2s"
-        }}
-      >
+    <main className="page">
+      <div className="list-head">
         <h1>Articles</h1>
-
-        <button onClick={() => setShowCreate(true)} style={{ marginBottom: 20 }}>
-          + Create Article
+        <button className="button primary" disabled={!ready} onClick={() => setDialog({ type: "create" })}>
+          <Plus size={17} aria-hidden="true" /> Add article
         </button>
-
-        {articles.map(article => (
-          <ArticleCard
-            key={article._id}
-            article={article}
-            onEdit={setEditingArticle}
-            onRewrite={handleRewrite}
-            onDelete={handleDelete}
-            isRewriting={rewritingId === article._id}
-            isDeleting={deletingId === article._id}
-          />
-        ))}
       </div>
 
-      {showCreate && (
-        <Modal onClose={() => setShowCreate(false)}>
-          <CreateArticle
-            onSuccess={() => {
-              setShowCreate(false);
-              fetchArticles();
-            }}
+      <ConnectionPanel />
+
+      {articles.length > 0 && (
+        <div className="toolbar">
+          <label className="search">
+            <Search size={17} aria-hidden="true" />
+            <input type="search" placeholder="Search by title or author" aria-label="Search articles" value={query} onChange={(e) => setQuery(e.target.value)} />
+          </label>
+          <Segmented
+            label="Show"
+            value={filter}
+            onChange={setFilter}
+            options={[
+              { value: "all", label: `All ${articles.length}` },
+              { value: "original", label: `Original only ${articles.length - rewritten}` },
+              { value: "rewritten", label: `Rewritten ${rewritten}` },
+            ]}
           />
-        </Modal>
+        </div>
       )}
 
-      {editingArticle && (
-        <Modal onClose={() => setEditingArticle(null)}>
-          <EditArticle
-            article={editingArticle}
-            onSaved={() => {
-              setEditingArticle(null);
-              fetchArticles();
-            }}
-            onCancel={() => setEditingArticle(null)}
-          />
-        </Modal>
+      {waiting && (
+        <ul className="cards" aria-label="Loading articles">
+          {[0, 1, 2, 3].map((i) => (
+            <li key={i} className="card card-loading">
+              <i /><i /><i /><i />
+            </li>
+          ))}
+        </ul>
       )}
-    </>
-  );
-}
 
-/* Reusable modal */
-function Modal({ children, onClose }) {
-  return (
-    <div
-      onClick={onClose}
-      style={{
-        position: "fixed",
-        inset: 0,
-        background: "rgba(0,0,0,0.4)",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        zIndex: 1000
-      }}
-    >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        style={{
-          background: "#fff",
-          padding: 20,
-          borderRadius: 8,
-          width: "100%",
-          maxWidth: 600
-        }}
-      >
-        {children}
-      </div>
-    </div>
+      <ul className="cards">
+        <AnimatePresence initial={false} mode="popLayout">
+          {visible.map((a) => <ArticleCard key={a._id} article={a} />)}
+        </AnimatePresence>
+      </ul>
+
+      {ready && !articles.length && (
+        <div className="empty">
+          <h2>No articles yet</h2>
+          <p>Add one with its text and source address, then rewrite it.</p>
+          <button className="button primary" onClick={() => setDialog({ type: "create" })}>Add article</button>
+        </div>
+      )}
+      {articles.length > 0 && !visible.length && (
+        <div className="empty">
+          <h2>No matching articles</h2>
+          <p>Try another word, or show all articles.</p>
+          <button className="button" onClick={() => { setQuery(""); setFilter("all"); }}>Show all</button>
+        </div>
+      )}
+    </main>
   );
 }
